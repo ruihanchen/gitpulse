@@ -1,0 +1,69 @@
+import time
+from typing import AsyncIterator, Optional
+ 
+import httpx
+ 
+ 
+BASE_URL = "https://api.github.com"
+ 
+ 
+def _next_page(response: httpx.Response) -> Optional[str]:
+    # Link header format: <url>; rel="next", <url>; rel="last"
+    link = response.headers.get("Link", "")
+    for part in link.split(","):
+        if 'rel="next"' in part:
+            return part.split(";")[0].strip().strip("<>")
+    return None
+ 
+ 
+class GitHubClient:
+ 
+    def __init__(self, token: str):
+        self._client = httpx.AsyncClient(
+            headers={
+                "Authorization": f"token {token}",
+                "Accept": "application/vnd.github.v3+json",
+            }
+        )
+ 
+    async def _get(self, url: str, params: dict = None) -> httpx.Response:
+        response = await self._client.get(url, params=params)
+        response.raise_for_status()
+ 
+        remaining = int(response.headers.get("X-RateLimit-Remaining", 1))
+        reset_at = int(response.headers.get("X-RateLimit-Reset", 0))
+ 
+        if remaining == 0:
+            sleep_for = max(reset_at - time.time(), 0) + 1
+            time.sleep(sleep_for)
+ 
+        return response
+ 
+    async def get_repos(self, org: str) -> AsyncIterator[dict]:
+        url = f"{BASE_URL}/orgs/{org}/repos"
+        params = {"type": "all", "per_page": 100}
+ 
+        while url:
+            response = await self._get(url, params=params)
+            for repo in response.json():
+                yield repo
+            url = _next_page(response)
+            params = None
+ 
+    async def get_commits(
+        self, repo_full_name: str, since: Optional[str] = None
+    ) -> AsyncIterator[dict]:
+        url = f"{BASE_URL}/repos/{repo_full_name}/commits"
+        params = {"per_page": 100}
+        if since:
+            params["since"] = since
+ 
+        while url:
+            response = await self._get(url, params=params)
+            for commit in response.json():
+                yield commit
+            url = _next_page(response)
+            params = None
+ 
+    async def close(self):
+        await self._client.aclose()
