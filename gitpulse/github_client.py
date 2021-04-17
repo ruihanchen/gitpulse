@@ -33,8 +33,11 @@ class GitHubClient:
         remaining = int(response.headers.get("X-RateLimit-Remaining", 1))
         reset_at = int(response.headers.get("X-RateLimit-Reset", 0))
  
+        print(f"remaining: {remaining}")
+ 
         if remaining == 0:
             sleep_for = max(reset_at - time.time(), 0) + 1
+            print(f"sleeping {sleep_for:.0f}s")
             time.sleep(sleep_for)
  
         return response
