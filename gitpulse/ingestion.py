@@ -24,7 +24,10 @@ class SyncPipeline:
     def _insert_org(self, org_id: int, login: str):
         with engine.begin() as conn:
             conn.execute(
-                text("INSERT INTO orgs (id, login) VALUES (:id, :login)"),
+                text(
+                    "INSERT INTO orgs (id, login) VALUES (:id, :login) "
+                    "ON CONFLICT DO NOTHING"
+                ),
                 {"id": org_id, "login": login},
             )
  
@@ -34,6 +37,7 @@ class SyncPipeline:
                 text("""
                     INSERT INTO repos (id, org_id, name, full_name, description, default_branch)
                     VALUES (:id, :org_id, :name, :full_name, :description, :default_branch)
+                    ON CONFLICT DO NOTHING
                 """),
                 {
                     "id": repo["id"],
@@ -54,7 +58,8 @@ class SyncPipeline:
                     conn.execute(
                         text(
                             "INSERT INTO contributors (id, login, name) "
-                            "VALUES (:id, :login, :name)"
+                            "VALUES (:id, :login, :name) "
+                            "ON CONFLICT DO NOTHING"
                         ),
                         {
                             "id": author["id"],
@@ -69,6 +74,7 @@ class SyncPipeline:
                             (repo_id, sha, author_id, author_login, message, committed_at)
                         VALUES
                             (:repo_id, :sha, :author_id, :author_login, :message, :committed_at)
+                        ON CONFLICT DO NOTHING
                     """),
                     {
                         "repo_id": repo_id,
