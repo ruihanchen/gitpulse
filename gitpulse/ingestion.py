@@ -11,16 +11,62 @@ class SyncPipeline:
         self.verbose = verbose
  
     async def sync_org(self, org_name: str):
-        org_id = None
+        self._commits_synced = 0
+        self._prs_synced = 0
+        self._reviews_synced = 0
  
-        async for repo in self.client.get_repos(org_name):
-            if org_id is None:
-                org_id = repo["owner"]["id"]
-                self._insert_org(org_id, org_name)
+        run_id = self._start_sync_run(org_name)
  
-            self._insert_repo(org_id, repo)
-            await self._sync_commits(repo["id"], repo["full_name"])
-            await self._sync_prs(repo["id"], repo["full_name"])
+        try:
+            org_id = None
+ 
+            async for repo in self.client.get_repos(org_name):
+                if org_id is None:
+                    org_id = repo["owner"]["id"]
+                    self._insert_org(org_id, org_name)
+ 
+                self._insert_repo(org_id, repo)
+                await self._sync_commits(repo["id"], repo["full_name"])
+                await self._sync_prs(repo["id"], repo["full_name"])
+ 
+            self._finish_sync_run(run_id, "success")
+        except Exception as e:
+            self._finish_sync_run(run_id, "failed", error=str(e))
+            raise
+ 
+    def _start_sync_run(self, org_name: str) -> int:
+        with engine.begin() as conn:
+            result = conn.execute(
+                text(
+                    "INSERT INTO sync_runs (org, status, started_at) "
+                    "VALUES (:org, 'running', NOW()) RETURNING id"
+                ),
+                {"org": org_name},
+            )
+            return result.fetchone()[0]
+ 
+    def _finish_sync_run(self, run_id: int, status: str, error: str = None):
+        with engine.begin() as conn:
+            conn.execute(
+                text("""
+                    UPDATE sync_runs SET
+                        status = :status,
+                        finished_at = NOW(),
+                        commits_synced = :commits_synced,
+                        prs_synced = :prs_synced,
+                        reviews_synced = :reviews_synced,
+                        error_message = :error_message
+                    WHERE id = :id
+                """),
+                {
+                    "id": run_id,
+                    "status": status,
+                    "commits_synced": self._commits_synced,
+                    "prs_synced": self._prs_synced,
+                    "reviews_synced": self._reviews_synced,
+                    "error_message": error,
+                },
+            )
  
     def _insert_org(self, org_id: int, login: str):
         with engine.begin() as conn:
@@ -90,6 +136,7 @@ class SyncPipeline:
                     },
                 )
  
+                self._commits_synced += 1
                 if self.verbose:
                     print(f"inserted {commit['sha'][:8]}")
  
@@ -136,6 +183,7 @@ class SyncPipeline:
                     },
                 )
  
+            self._prs_synced += 1
             if self.verbose:
                 print(f"synced pr #{pr['number']}")
  
@@ -176,3 +224,5 @@ class SyncPipeline:
                         "submitted_at": review.get("submitted_at"),
                     },
                 )
+ 
+                self._reviews_synced += 1
