@@ -66,5 +66,31 @@ class GitHubClient:
             url = _next_page(response)
             params = None
  
+    async def get_pull_requests(
+        self, repo_full_name: str, state: str = "all"
+    ) -> AsyncIterator[dict]:
+        url = f"{BASE_URL}/repos/{repo_full_name}/pulls"
+        params = {"state": state, "per_page": 100}
+ 
+        while url:
+            response = await self._get(url, params=params)
+            for pr in response.json():
+                yield pr
+            url = _next_page(response)
+            params = None
+ 
+    async def get_reviews(
+        self, repo_full_name: str, pr_number: int
+    ) -> AsyncIterator[dict]:
+        url = f"{BASE_URL}/repos/{repo_full_name}/pulls/{pr_number}/reviews"
+        params = {"per_page": 100}
+ 
+        while url:
+            response = await self._get(url, params=params)
+            for review in response.json():
+                yield review
+            url = _next_page(response)
+            params = None
+ 
     async def close(self):
         await self._client.aclose()

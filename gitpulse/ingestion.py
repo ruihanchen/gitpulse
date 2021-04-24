@@ -20,6 +20,7 @@ class SyncPipeline:
  
             self._insert_repo(org_id, repo)
             await self._sync_commits(repo["id"], repo["full_name"])
+            await self._sync_prs(repo["id"], repo["full_name"])
  
     def _insert_org(self, org_id: int, login: str):
         with engine.begin() as conn:
@@ -91,3 +92,87 @@ class SyncPipeline:
  
                 if self.verbose:
                     print(f"inserted {commit['sha'][:8]}")
+ 
+    async def _sync_prs(self, repo_id: int, repo_full_name: str):
+        async for pr in self.client.get_pull_requests(repo_full_name):
+            author = pr.get("user")
+ 
+            with engine.begin() as conn:
+                if author:
+                    conn.execute(
+                        text(
+                            "INSERT INTO contributors (id, login, name) "
+                            "VALUES (:id, :login, :name) "
+                            "ON CONFLICT DO NOTHING"
+                        ),
+                        {
+                            "id": author["id"],
+                            "login": author["login"],
+                            "name": author.get("name"),
+                        },
+                    )
+ 
+                conn.execute(
+                    text("""
+                        INSERT INTO pull_requests
+                            (id, repo_id, number, title, state, author_id, author_login,
+                             created_at, closed_at, merged_at)
+                        VALUES
+                            (:id, :repo_id, :number, :title, :state, :author_id, :author_login,
+                             :created_at, :closed_at, :merged_at)
+                        ON CONFLICT DO NOTHING
+                    """),
+                    {
+                        "id": pr["id"],
+                        "repo_id": repo_id,
+                        "number": pr["number"],
+                        "title": pr.get("title"),
+                        "state": pr.get("state"),
+                        "author_id": author["id"] if author else None,
+                        "author_login": author["login"] if author else None,
+                        "created_at": pr.get("created_at"),
+                        "closed_at": pr.get("closed_at"),
+                        "merged_at": pr.get("merged_at"),
+                    },
+                )
+ 
+            if self.verbose:
+                print(f"synced pr #{pr['number']}")
+ 
+            await self._sync_reviews(pr["id"], repo_full_name, pr["number"])
+ 
+    async def _sync_reviews(self, pr_id: int, repo_full_name: str, pr_number: int):
+        with engine.begin() as conn:
+            async for review in self.client.get_reviews(repo_full_name, pr_number):
+                reviewer = review.get("user")
+ 
+                if reviewer:
+                    conn.execute(
+                        text(
+                            "INSERT INTO contributors (id, login, name) "
+                            "VALUES (:id, :login, :name) "
+                            "ON CONFLICT DO NOTHING"
+                        ),
+                        {
+                            "id": reviewer["id"],
+                            "login": reviewer["login"],
+                            "name": reviewer.get("name"),
+                        },
+                    )
+ 
+                conn.execute(
+                    text(
+                        "INSERT INTO pr_reviews "
+                        "(id, pr_id, reviewer_id, reviewer_login, state, submitted_at) "
+                        "VALUES (:id, :pr_id, :reviewer_id, :reviewer_login, :state, :submitted_at) "
+                        "ON CONFLICT DO NOTHING"
+                    ),
+                    {
+                        "id": review["id"],
+                        "pr_id": pr_id,
+                        "reviewer_id": reviewer["id"] if reviewer else None,
+                        "reviewer_login": reviewer["login"] if reviewer else None,
+                        "state": review.get("state"),
+                        "submitted_at": review.get("submitted_at"),
+                    },
+                )
