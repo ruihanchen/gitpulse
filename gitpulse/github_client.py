@@ -34,7 +34,8 @@ class GitHubClient:
         remaining = int(response.headers.get("X-RateLimit-Remaining", 1))
         reset_at = int(response.headers.get("X-RateLimit-Reset", 0))
  
-        if remaining == 0:
+        # +10 buffer because GitHub's rate limit header can lag behind actual quota
+        if remaining <= 10:
             sleep_for = max(reset_at - time.time(), 0) + 1
             await asyncio.sleep(sleep_for)
  
