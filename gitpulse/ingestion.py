@@ -163,13 +163,13 @@ class SyncPipeline:
                 conn.execute(
                     text(
                         "INSERT INTO pr_reviews "
-                        "(id, pr_id, reviewer_id, reviewer_login, state, submitted_at) "
-                        "VALUES (:id, :pr_id, :reviewer_id, :reviewer_login, :state, :submitted_at) "
+                        "(id, pull_request_id, reviewer_id, reviewer_login, state, submitted_at) "
+                        "VALUES (:id, :pull_request_id, :reviewer_id, :reviewer_login, :state, :submitted_at) "
                         "ON CONFLICT DO NOTHING"
                     ),
                     {
                         "id": review["id"],
-                        "pr_id": pr_id,
+                        "pull_request_id": pr_id,
                         "reviewer_id": reviewer["id"] if reviewer else None,
                         "reviewer_login": reviewer["login"] if reviewer else None,
                         "state": review.get("state"),
