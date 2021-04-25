@@ -55,6 +55,7 @@ class SyncPipeline:
                         commits_synced = :commits_synced,
                         prs_synced = :prs_synced,
                         reviews_synced = :reviews_synced,
+                        github_api_calls_made = :github_api_calls_made,
                         error_message = :error_message
                     WHERE id = :id
                 """),
@@ -64,6 +65,7 @@ class SyncPipeline:
                     "commits_synced": self._commits_synced,
                     "prs_synced": self._prs_synced,
                     "reviews_synced": self._reviews_synced,
+                    "github_api_calls_made": self.client.api_calls_made,
                     "error_message": error,
                 },
             )

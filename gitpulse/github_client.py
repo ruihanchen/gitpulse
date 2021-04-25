@@ -26,8 +26,14 @@ class GitHubClient:
                 "Accept": "application/vnd.github.v3+json",
             }
         )
+        self._api_calls = 0
+ 
+    @property
+    def api_calls_made(self) -> int:
+        return self._api_calls
  
     async def _get(self, url: str, params: dict = None) -> httpx.Response:
+        self._api_calls += 1
         response = await self._client.get(url, params=params)
         response.raise_for_status()
  
