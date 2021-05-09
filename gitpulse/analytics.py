@@ -90,7 +90,7 @@ def calculate_bus_factor(commit_counts: list, threshold: float = 0.5) -> dict:
     for i, count in enumerate(sorted_counts):
         cumulative += count
         if cumulative / total >= threshold:
-            bus_factor = i
+            bus_factor = i + 1
             break
     else:
         bus_factor = len(sorted_counts)
