@@ -1,9 +1,8 @@
 from dotenv import load_dotenv
 load_dotenv()
-
+ 
 import os
  
-import httpx
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
  
@@ -19,13 +18,16 @@ app = FastAPI()
  
  
 def _get_org_id(org: str) -> int:
-    response = httpx.get(
-        f"https://api.github.com/orgs/{org}",
-        headers={"Authorization": f"token {os.environ['GITHUB_TOKEN']}"},
-    )
-    if response.status_code == 404:
-        raise HTTPException(status_code=404, detail="org not found")
-    return response.json()["id"]
+    # query local DB: endpoint means "has been synced", not "exists on GitHub"
+    with engine.connect() as conn:
+        result = conn.execute(
+            text("SELECT id FROM orgs WHERE login = :login"),
+            {"login": org},
+        )
+        row = result.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="org not found, run sync first")
+        return row.id
  
  
 @app.get("/health")
