@@ -1,4 +1,5 @@
 import asyncio
+import random
 import time
 from typing import AsyncIterator, Optional
  
@@ -34,7 +35,18 @@ class GitHubClient:
  
     async def _get(self, url: str, params: dict = None) -> httpx.Response:
         self._api_calls += 1
-        response = await self._client.get(url, params=params)
+        delay = 1
+ 
+        for _ in range(5):
+            response = await self._client.get(url, params=params)
+ 
+            if response.status_code not in (429, 500, 502, 503):
+                break
+ 
+            # secondary rate limits aren't reflected in X-RateLimit-Remaining
+            await asyncio.sleep(delay + random.uniform(0, delay * 0.1))
+            delay = min(delay * 2, 60)
+ 
         response.raise_for_status()
  
         remaining = int(response.headers.get("X-RateLimit-Remaining", 1))
