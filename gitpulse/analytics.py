@@ -10,13 +10,12 @@ def get_contributor_stats(org_id: int) -> list:
         result = conn.execute(
             text("""
                 SELECT
-                    c.author_id,
-                    c.author_login,
+                    COALESCE(c.author_login, 'ghost') AS author_login,
                     COUNT(*) AS commit_count
                 FROM commits c
                 JOIN repos r ON c.repo_id = r.id
                 WHERE r.org_id = :org_id
-                GROUP BY c.author_id, c.author_login
+                GROUP BY COALESCE(c.author_login, 'ghost')
                 ORDER BY commit_count DESC
             """),
             {"org_id": org_id},
@@ -56,13 +55,13 @@ def get_commit_counts_by_repo(org_id: int, lookback_days: int = 90) -> dict:
             text("""
                 SELECT
                     c.repo_id,
-                    c.author_id,
+                    COALESCE(c.author_login, 'ghost') AS author_login,
                     COUNT(*) AS commit_count
                 FROM commits c
                 JOIN repos r ON c.repo_id = r.id
                 WHERE r.org_id = :org_id
                   AND c.committed_at >= :since
-                GROUP BY c.repo_id, c.author_id
+                GROUP BY c.repo_id, COALESCE(c.author_login, 'ghost')
                 ORDER BY c.repo_id, commit_count DESC
             """),
             {"org_id": org_id, "since": since},
