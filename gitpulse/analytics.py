@@ -40,7 +40,9 @@ def get_pr_metrics(org_id: int) -> dict:
                     JOIN repos r ON pr.repo_id = r.id
                     WHERE r.org_id = :org_id
                       AND pr.closed_at IS NOT NULL
+                      AND pr.created_at IS NOT NULL
                 ) sub
+                HAVING COUNT(*) > 0
             """),
             {"org_id": org_id},
         )
