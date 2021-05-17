@@ -50,7 +50,7 @@ def get_pr_metrics(org_id: int) -> dict:
         return dict(row) if row else {}
  
  
-def get_commit_counts_by_repo(org_id: int, lookback_days: int = 90) -> dict:
+def get_commit_counts_by_repo(org_id: int, lookback_days: int = 180) -> dict:
     since = datetime.utcnow() - timedelta(days=lookback_days)
     with engine.connect() as conn:
         result = conn.execute(
