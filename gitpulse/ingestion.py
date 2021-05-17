@@ -6,9 +6,8 @@ from gitpulse.github_client import GitHubClient
  
 class SyncPipeline:
  
-    def __init__(self, client: GitHubClient, verbose: bool = False):
+    def __init__(self, client: GitHubClient):
         self.client = client
-        self.verbose = verbose
  
     async def sync_org(self, org_name: str):
         self._commits_synced = 0
@@ -139,8 +138,6 @@ class SyncPipeline:
                 )
  
                 self._commits_synced += 1
-                if self.verbose:
-                    print(f"inserted {commit['sha'][:8]}")
  
     async def _sync_prs(self, repo_id: int, repo_full_name: str):
         async for pr in self.client.get_pull_requests(repo_full_name):
@@ -186,8 +183,6 @@ class SyncPipeline:
                 )
  
             self._prs_synced += 1
-            if self.verbose:
-                print(f"synced pr #{pr['number']}")
  
             await self._sync_reviews(pr["id"], repo_full_name, pr["number"])
  

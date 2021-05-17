@@ -16,10 +16,9 @@ def cli():
  
 @cli.command()
 @click.argument("org")
-@click.option("--verbose", is_flag=True, default=False)
-def sync(org, verbose):
+def sync(org):
     client = GitHubClient(token=os.environ["GITHUB_TOKEN"])
-    pipeline = SyncPipeline(client=client, verbose=verbose)
+    pipeline = SyncPipeline(client=client)
     asyncio.run(pipeline.sync_org(org))
  
  
