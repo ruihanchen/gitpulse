@@ -1,7 +1,11 @@
+import logging
+ 
 from sqlalchemy import text
  
 from gitpulse.db import engine
 from gitpulse.github_client import GitHubClient
+ 
+logger = logging.getLogger(__name__)
  
  
 class SyncPipeline:
@@ -15,6 +19,7 @@ class SyncPipeline:
         self._reviews_synced = 0
  
         run_id = self._start_sync_run(org_name)
+        logger.info("starting sync for org=%s", org_name)
  
         try:
             org_id = None
@@ -24,13 +29,21 @@ class SyncPipeline:
                     org_id = repo["owner"]["id"]
                     self._insert_org(org_id, org_name)
  
+                logger.info("syncing %s", repo["full_name"])
                 self._insert_repo(org_id, repo)
                 await self._sync_commits(repo["id"], repo["full_name"])
                 await self._sync_prs(repo["id"], repo["full_name"])
  
             self._finish_sync_run(run_id, "success")
+            logger.info(
+                "sync complete: %d commits, %d PRs (%d API calls)",
+                self._commits_synced,
+                self._prs_synced,
+                self.client.api_calls_made,
+            )
         except Exception as e:
             self._finish_sync_run(run_id, "failed", error=str(e))
+            logger.error("sync failed for org=%s", org_name, exc_info=True)
             raise
  
     def _start_sync_run(self, org_name: str) -> int:

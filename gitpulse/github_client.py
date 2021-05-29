@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import random
 import time
 from typing import AsyncIterator, Optional
@@ -8,14 +9,7 @@ import httpx
  
 BASE_URL = "https://api.github.com"
  
- 
-def _next_page(response: httpx.Response) -> Optional[str]:
-    # Link header format: <url>; rel="next", <url>; rel="last"
-    link = response.headers.get("Link", "")
-    for part in link.split(","):
-        if 'rel="next"' in part:
-            return part.split(";")[0].strip().strip("<>")
-    return None
+logger = logging.getLogger(__name__)
  
  
 class GitHubClient:
@@ -44,6 +38,7 @@ class GitHubClient:
                 break
  
             # secondary rate limits aren't reflected in X-RateLimit-Remaining
+            logger.warning("got %d, retrying in %.0fs", response.status_code, delay)
             await asyncio.sleep(delay + random.uniform(0, delay * 0.1))
             delay = min(delay * 2, 60)
  
@@ -55,6 +50,7 @@ class GitHubClient:
         # +10 buffer because GitHub's rate limit header can lag behind actual quota
         if remaining <= 10:
             sleep_for = max(reset_at - time.time(), 0) + 1
+            logger.info("rate limit: %d remaining, sleeping %.0fs", remaining, sleep_for)
             await asyncio.sleep(sleep_for)
  
         return response
@@ -113,3 +109,12 @@ class GitHubClient:
  
     async def close(self):
         await self._client.aclose()
+ 
+ 
+def _next_page(response: httpx.Response) -> Optional[str]:
+    # Link header format: <url>; rel="next", <url>; rel="last"
+    link = response.headers.get("Link", "")
+    for part in link.split(","):
+        if 'rel="next"' in part:
+            return part.split(";")[0].strip().strip("<>")
+    return None

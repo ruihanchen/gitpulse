@@ -2,12 +2,19 @@ from dotenv import load_dotenv
 load_dotenv()
  
 import asyncio
+import logging
 import os
 import time
  
 import click
 from gitpulse.github_client import GitHubClient
 from gitpulse.ingestion import SyncPipeline
+ 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s",
+    datefmt="%H:%M:%S",
+)
  
  
 @click.group()
