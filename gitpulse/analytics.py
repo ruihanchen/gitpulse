@@ -5,7 +5,7 @@ from sqlalchemy import text
 from gitpulse.db import engine
  
  
-def get_contributor_stats(org_id: int) -> list:
+def get_contributor_stats(org_id: int) -> list[dict]:
     with engine.connect() as conn:
         result = conn.execute(
             text("""
@@ -50,7 +50,7 @@ def get_pr_metrics(org_id: int) -> dict:
         return dict(row) if row else {}
  
  
-def get_commit_counts_by_repo(org_id: int, lookback_days: int = 180) -> dict:
+def get_commit_counts_by_repo(org_id: int, lookback_days: int = 180) -> dict[int, list[int]]:
     since = datetime.utcnow() - timedelta(days=lookback_days)
     with engine.connect() as conn:
         result = conn.execute(
@@ -68,7 +68,7 @@ def get_commit_counts_by_repo(org_id: int, lookback_days: int = 180) -> dict:
             """),
             {"org_id": org_id, "since": since},
         )
-        counts_by_repo: dict = {}
+        counts_by_repo: dict[int, list[int]] = {}
         for row in result:
             repo_id = row.repo_id
             if repo_id not in counts_by_repo:
@@ -77,7 +77,7 @@ def get_commit_counts_by_repo(org_id: int, lookback_days: int = 180) -> dict:
         return counts_by_repo
  
  
-def calculate_bus_factor(commit_counts: list, threshold: float = 0.5) -> dict:
+def calculate_bus_factor(commit_counts: list[int], threshold: float = 0.5) -> dict:
     """Minimum contributors whose loss would leave >= threshold% unmaintained."""
     if not commit_counts:
         return {"bus_factor": 0, "risk_level": "LOW"}

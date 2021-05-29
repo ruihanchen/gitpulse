@@ -1,4 +1,5 @@
 import logging
+from typing import Optional
  
 from sqlalchemy import text
  
@@ -13,7 +14,7 @@ class SyncPipeline:
     def __init__(self, client: GitHubClient):
         self.client = client
  
-    async def sync_org(self, org_name: str):
+    async def sync_org(self, org_name: str) -> None:
         self._commits_synced = 0
         self._prs_synced = 0
         self._reviews_synced = 0
@@ -57,7 +58,7 @@ class SyncPipeline:
             )
             return result.fetchone()[0]
  
-    def _finish_sync_run(self, run_id: int, status: str, error: str = None):
+    def _finish_sync_run(self, run_id: int, status: str, error: Optional[str] = None) -> None:
         with engine.begin() as conn:
             conn.execute(
                 text("""
@@ -82,7 +83,7 @@ class SyncPipeline:
                 },
             )
  
-    def _insert_org(self, org_id: int, login: str):
+    def _insert_org(self, org_id: int, login: str) -> None:
         with engine.begin() as conn:
             conn.execute(
                 text(
@@ -92,7 +93,7 @@ class SyncPipeline:
                 {"id": org_id, "login": login},
             )
  
-    def _insert_repo(self, org_id: int, repo: dict):
+    def _insert_repo(self, org_id: int, repo: dict) -> None:
         with engine.begin() as conn:
             conn.execute(
                 text("""
@@ -110,7 +111,7 @@ class SyncPipeline:
                 },
             )
  
-    async def _sync_commits(self, repo_id: int, repo_full_name: str):
+    async def _sync_commits(self, repo_id: int, repo_full_name: str) -> None:
         with engine.begin() as conn:
             async for commit in self.client.get_commits(repo_full_name):
                 author = commit.get("author")
@@ -152,7 +153,7 @@ class SyncPipeline:
  
                 self._commits_synced += 1
  
-    async def _sync_prs(self, repo_id: int, repo_full_name: str):
+    async def _sync_prs(self, repo_id: int, repo_full_name: str) -> None:
         async for pr in self.client.get_pull_requests(repo_full_name):
             author = pr.get("user")
  
@@ -199,7 +200,7 @@ class SyncPipeline:
  
             await self._sync_reviews(pr["id"], repo_full_name, pr["number"])
  
-    async def _sync_reviews(self, pr_id: int, repo_full_name: str, pr_number: int):
+    async def _sync_reviews(self, pr_id: int, repo_full_name: str, pr_number: int) -> None:
         with engine.begin() as conn:
             async for review in self.client.get_reviews(repo_full_name, pr_number):
                 reviewer = review.get("user")
