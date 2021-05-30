@@ -45,6 +45,8 @@ python -m gitpulse sync <org>
 python -m gitpulse sync encode
 ```
  
+![sync output](assets/sync-output.png)
+ 
 Start the API:
  
 ```bash
@@ -68,6 +70,8 @@ curl localhost:8000/api/v1/orgs/encode/contributors
 curl localhost:8000/api/v1/orgs/encode/pr-metrics
 curl localhost:8000/api/v1/orgs/encode/bus-factor
 ```
+ 
+![bus-factor response](assets/bus-factor.png)
  
 Endpoints return 404 if the org hasn't been synced yet. Run the CLI sync first.
  
