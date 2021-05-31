@@ -1,6 +1,7 @@
 # GitPulse
  
 ![tests](https://github.com/ruihanchen/gitpulse/actions/workflows/test.yml/badge.svg)
+![coverage](https://img.shields.io/badge/coverage-64%25-yellowgreen)
  
 Pulls commit and PR data from a GitHub org and exposes contributor stats, PR turnaround percentiles, and bus factor calculations through a REST API. Sync runs as a CLI batch job; results are served by a FastAPI app.
  
