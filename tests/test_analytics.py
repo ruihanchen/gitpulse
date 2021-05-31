@@ -1,4 +1,8 @@
-from gitpulse.analytics import calculate_bus_factor
+from gitpulse.analytics import (
+    calculate_bus_factor,
+    get_commit_counts_by_repo,
+    get_contributor_stats,
+)
  
  
 def test_empty():
@@ -28,3 +32,16 @@ def test_threshold_at_boundary():
     # exactly 50% each — only need 1 contributor to hit threshold
     result = calculate_bus_factor([50, 50], threshold=0.5)
     assert result["bus_factor"] == 1
+ 
+ 
+def test_get_contributor_stats(test_org):
+    result = get_contributor_stats(test_org["org_id"])
+    logins = [r["author_login"] for r in result]
+    assert "alice" in logins
+    assert "bob" in logins
+ 
+ 
+def test_get_commit_counts_by_repo(test_org):
+    result = get_commit_counts_by_repo(test_org["org_id"])
+    assert test_org["repo_id"] in result
+    assert sum(result[test_org["repo_id"]]) == 3
